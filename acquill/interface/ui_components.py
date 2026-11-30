@@ -182,7 +182,7 @@ def render_guide(console: Console):
         ("acquill login", "unlocks your learning DB; session persists across restarts"),
         ("git clone https://github.com/Sivam-dev/LearngTrack", "pip doesn't ship the TUI; the repo has tui/"),
         ("cd LearngTrack/tui && bun install", "TUI deps; first time only (needs Bun from bun.sh)"),
-        ("bun start", "launches the chat TUI"),
+        ("acquill tui", "launches the chat TUI from your code folder (or cd tui && bun start)"),
     ]
     for i, (cmd, why) in enumerate(steps, 1):
         body.append(f"  {i}. ", style="dim")

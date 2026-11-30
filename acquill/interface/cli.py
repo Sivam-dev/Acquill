@@ -85,7 +85,7 @@ app = typer.Typer(
 )
 
 
-GUIDELESS_COMMANDS = {"chat", "remind", "digest", "patterns", "guide"}
+GUIDELESS_COMMANDS = {"chat", "remind", "digest", "patterns", "guide", "tui"}
 
 
 @app.callback(invoke_without_command=True)
@@ -486,6 +486,30 @@ def chat(
 def guide():
     """Show setup order + TUI best-experience tips"""
     render_guide(console)
+
+
+@app.command()
+def tui():
+    """Launch the Acquill chat TUI from your current folder."""
+    import shutil
+    from pathlib import Path
+    import acquill as acquill_pkg
+
+    if shutil.which("bun") is None:
+        console.print("[yellow]Bun is required for the TUI. Install it from https://bun.sh[/yellow]")
+        raise typer.Exit(code=1)
+
+    entry = Path(acquill_pkg.__file__).resolve().parent.parent / "tui" / "index.ts"
+    if not entry.is_file():
+        console.print("[yellow]The TUI is not inside the pip package.[/yellow]")
+        console.print("[dim]git clone https://github.com/Sivam-dev/LearnigTrack")
+        console.print("cd LearngTrack/tui && bun install && bun start[/dim]\n")
+        raise typer.Exit(code=1)
+
+    console.print("[dim]Launching TUI — it watches this folder for git changes.[/dim]\n")
+    # NOTE: shell=True on Windows because Bun is usually an npm .cmd
+    # shim, which CreateProcess can't start directly.
+    subprocess.run(["bun", str(entry)], cwd=os.getcwd(), shell=(os.name == "nt"))
 
 
 @app.command()
