@@ -12,37 +12,78 @@ from acquill.models import llm
 from acquill.config.auth import supabase
 
 
+def _parse_bound(value, fallback_days_ago: int) -> datetime:
+    """Parse an ISO date bound; naive values are local wall-clock (like remind)."""
+    try:
+        dt = datetime.fromisoformat(str(value))
+    except (ValueError, TypeError):
+        dt = datetime.now() - timedelta(days=fallback_days_ago)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.now().astimezone().tzinfo)
+    return dt
+
+
+def _parse_row_time(value):
+    """Parse a stored timestamp; rows carry UTC offsets, bounds may not."""
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.now().astimezone().tzinfo)
+    return dt
+
+
 def collect_digest_data_node(state: DigestState) -> DigestState:
-    """Collect learning data for the specified time period"""
-    
+    """Collect learning data for the specified time period.
+
+    Plain table queries instead of the get_digest_data /
+    get_recurring_struggles RPCs, whose declared return types no longer
+    match (varchar vs text), so every digest failed and reported
+    "No learning activity found".
+    """
+
     try:
         start_date = state.get("start_date", (datetime.now() - timedelta(days=7)).isoformat())
         end_date = state.get("end_date", datetime.now().isoformat())
-        
-        result = supabase.rpc('get_digest_data', {
-            'p_start_date': start_date,
-            'p_end_date': end_date
-        }).execute()
-        
-        topics_touched = 0
-        confidence_changes = {}
-        
-        if result.data:
-            topics_touched = result.data[0]['topics_touched'] if result.data else 0
-            for row in result.data:
-                if row['topic_name']:
-                    confidence_changes[row['topic_name']] = row['confidence_score']
-        
-        struggles_result = supabase.rpc('get_recurring_struggles', {
-            'p_start_date': start_date,
-            'p_end_date': end_date
-        }).execute()
-        
+        start = _parse_bound(start_date, 7)
+        end = _parse_bound(end_date, 0)
+
+        topics_resp = supabase.table("topics").select(
+            "id, name, confidence_score"
+        ).execute()
+        names = {row["id"]: row.get("name") for row in (topics_resp.data or [])}
+        confidence = {row["id"]: row.get("confidence_score", 0) for row in (topics_resp.data or [])}
+
+        hist_resp = supabase.table("topic_history").select(
+            "topic_id, event_type, created_at"
+        ).order("created_at", desc=True).limit(1000).execute()
+
+        in_range = []
+        for row in hist_resp.data or []:
+            ts = _parse_row_time(row.get("created_at"))
+            if ts is not None and start <= ts <= end:
+                in_range.append(row)
+
+        touched_ids = {row["topic_id"] for row in in_range}
+        topics_touched = len(touched_ids)
+        confidence_changes = {
+            names.get(tid, "unknown"): confidence.get(tid, 0) for tid in touched_ids
+        }
+
+        struggle_counts = {}
+        for row in in_range:
+            if row.get("event_type") == "struggled":
+                name = names.get(row["topic_id"], "unknown")
+                struggle_counts[name] = struggle_counts.get(name, 0) + 1
         recurring_struggles = [
-            {"topic": row['topic_name'], "count": row['struggle_count']}
-            for row in struggles_result.data
+            {"topic": name, "count": count}
+            for name, count in sorted(
+                struggle_counts.items(), key=lambda kv: kv[1], reverse=True
+            )
+            if count >= 2
         ]
-        
+
         return {
             **state,
             "start_date": start_date,
@@ -51,7 +92,7 @@ def collect_digest_data_node(state: DigestState) -> DigestState:
             "confidence_changes": confidence_changes,
             "recurring_struggles": recurring_struggles
         }
-                
+
     except Exception as e:
         return {
             **state,

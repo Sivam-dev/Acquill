@@ -36,6 +36,8 @@ from acquill.interface.ui_components import (
     render_assistant_message,
     render_thinking_indicator,
     render_git_analysis,
+    render_guide,
+    render_tui_nudge,
     render_error_message,
     render_success_message,
     render_config_display,
@@ -81,6 +83,19 @@ app = typer.Typer(
     help="AI Learning Companion - Chat and automatic code learning tracker",
     add_completion=False
 )
+
+
+GUIDELESS_COMMANDS = {"chat", "remind", "digest", "patterns", "guide"}
+
+
+@app.callback(invoke_without_command=True)
+def _startup(ctx: typer.Context):
+    """Show the setup guide before every command except interaction ones."""
+    if ctx.invoked_subcommand is None:
+        return
+    if ctx.invoked_subcommand in GUIDELESS_COMMANDS:
+        return
+    render_guide(console)
 
 
 
@@ -255,6 +270,49 @@ def _remind_about_keys():
         console.print("[dim]Run `acquill init` to add them (before or after logging in).[/dim]\n")
 
 
+def _in_git_repo():
+    """True when cwd is inside a git working tree. Never raises."""
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--is-inside-work-tree"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            cwd=os.getcwd(),
+        )
+        return result.returncode == 0 and result.stdout.strip() == "true"
+    except Exception:
+        return False
+
+
+def _has_commit():
+    """True when the repo has at least one commit with tracked files.
+
+    `git diff` only sees tracked files, so a fresh `git init` with no
+    commit leaves monitoring blind. Never raises.
+    """
+    try:
+        rev = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            cwd=os.getcwd(),
+        )
+        if rev.returncode != 0 or not rev.stdout.strip():
+            return False
+        tracked = subprocess.run(
+            ["git", "ls-files"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            cwd=os.getcwd(),
+        )
+        return tracked.returncode == 0 and bool(tracked.stdout.strip())
+    except Exception:
+        return False
+
+
 def background_git_checker():
     """
     Background thread that periodically checks git diff and processes changes.
@@ -354,7 +412,7 @@ def chat(
 ):
     """
     Start interactive chat with Acquill.
-    Also starts background git-diff monitoring in a separate thread (unless --no-git).
+    Also starts background git-diff monitoring in a separate thread (unless --no-git or not in a git repo).
     """
     _require_session()
     init_session()
@@ -366,15 +424,22 @@ def chat(
         git_enabled = True
     if git is not None:
         git_enabled = git
+    in_repo = _in_git_repo()
+    monitoring_active = git_enabled and in_repo
 
     render_startup_screen(console)
     time.sleep(1)
     console.clear()
     
-    render_welcome_panel(console, CHECK_INTERVAL, git_enabled=git_enabled)
+    render_welcome_panel(console, CHECK_INTERVAL, git_enabled=monitoring_active)
+    render_tui_nudge(console)
+    if git_enabled and not in_repo:
+        console.print("[yellow]⚠ Not a git repo — run `git init` here and commit once (`git add -A && git commit`) to enable code tracking.[/yellow]\n")
+    elif monitoring_active and not _has_commit():
+        console.print("[yellow]⚠ Repo has no commits yet — run `git add -A && git commit` once, or new files stay invisible to tracking.[/yellow]\n")
 
     _stop_background.clear()
-    if git_enabled:
+    if monitoring_active:
         bg_thread = threading.Thread(target=background_git_checker, daemon=True)
         bg_thread.start()
     
@@ -415,6 +480,12 @@ def chat(
             break
         except Exception as e:
             render_error_message(console, "Unexpected Error", str(e))
+
+
+@app.command()
+def guide():
+    """Show setup order + TUI best-experience tips"""
+    render_guide(console)
 
 
 @app.command()
