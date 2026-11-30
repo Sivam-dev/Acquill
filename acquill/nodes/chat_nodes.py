@@ -395,7 +395,20 @@ def generate_reply_node(state: LearningState) -> LearningState:
         ])
         
         reply_text = response.content
-        if weak_prerequisites and state.get("user_message"):
+        # Only force a warm-up question when the user asks for practice.
+        # Otherwise the reply stays a live-partner nudge (the prompt
+        # already covers offering vs forcing). This stops the bot from
+        # jumping straight to Kadane-style questions on plain updates
+        # like "i will be starting from array".
+        user_text = (state.get("user_message") or "").lower()
+        wants_practice = any(
+            key in user_text
+            for key in (
+                "practice", "warm-up", "warmup", "quiz", "question",
+                "problem", "test me", "give me", "drill",
+            )
+        )
+        if weak_prerequisites and wants_practice and state.get("user_message"):
             warmup = weak_prerequisites[0]
             question = _coding_question(warmup["name"])
             if question:

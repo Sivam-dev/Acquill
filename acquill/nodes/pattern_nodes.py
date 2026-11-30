@@ -2,7 +2,11 @@
 Pattern analysis nodes
 """
 
+from datetime import datetime
+
 from langchain_core.messages import SystemMessage, HumanMessage
+
+from acquill.models.dsa_map import canonical
 
 from acquill.schemas import PatternState
 from acquill.prompts import PATTERN_ANALYSIS_SYSTEM_PROMPT
@@ -11,25 +15,57 @@ from acquill.config.auth import supabase
 
 
 def collect_patterns_node(state: PatternState) -> PatternState:
-    """Analyze mistake patterns across all topics"""
-    
+    """Analyze mistake patterns across all topics.
+
+    Plain table queries instead of the get_pattern_analysis RPC,
+    whose declared return type no longer matches (varchar vs text).
+    Groups repeated struggles per topic as patterns.
+    """
+
     try:
-        result = supabase.rpc('get_pattern_analysis', {}).execute()
-        
+        topics_resp = supabase.table("topics").select("id, name").execute()
+        names = {row["id"]: row.get("name") for row in (topics_resp.data or [])}
+
+        hist_resp = supabase.table("topic_history").select(
+            "topic_id, event_type, created_at"
+        ).eq("event_type", "struggled").order(
+            "created_at", desc=False
+        ).limit(1000).execute()
+
+        by_topic = {}
+        for row in hist_resp.data or []:
+            try:
+                ts = datetime.fromisoformat(str(row.get("created_at")).replace("Z", "+00:00"))
+            except (ValueError, TypeError):
+                continue
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=datetime.now().astimezone().tzinfo)
+            # Merge spelling variants ("two-pointer" vs "two pointers")
+            # through the DSA map, like the dependency check does.
+            raw_name = names.get(row["topic_id"], "unknown")
+            key = canonical(raw_name) or raw_name
+            by_topic.setdefault(key, []).append(ts)
+
         patterns = []
-        for row in result.data:
+        for topic, times in by_topic.items():
+            if len(times) < 2:
+                continue
+            times.sort()
+            gaps = [(b - a).total_seconds() / 86400 for a, b in zip(times, times[1:])]
+            avg_gap = round(sum(gaps) / len(gaps), 1) if gaps else None
             patterns.append({
-                "pattern": row['pattern'],
+                "pattern": f"repeated struggles with {topic}",
                 "affected_topics": 1,
-                "occurrences": row['frequency'],
-                "avg_days_between": round(float(row['avg_days_between']), 1) if row['avg_days_between'] else None
+                "occurrences": len(times),
+                "avg_days_between": avg_gap,
             })
-        
+        patterns.sort(key=lambda p: p["occurrences"], reverse=True)
+
         return {
             **state,
             "patterns": patterns
         }
-                
+
     except Exception as e:
         return {
             **state,

@@ -170,6 +170,57 @@ def render_welcome_panel(console: Console, check_interval: int = 300, git_enable
     console.print()
 
 
+def render_guide(console: Console):
+    """Setup order with bracketed reasons + TUI best-experience tips"""
+    body = Text()
+    body.append("Setup order (run once, top to bottom):\n", style="bold")
+
+    steps = [
+        ("pip install acquill", "gets the CLI + learning agent"),
+        ("acquill init", "saves Groq + Jina keys on your machine; asked once, never uploaded"),
+        ("acquill signup", "creates your account; first time only"),
+        ("acquill login", "unlocks your learning DB; session persists across restarts"),
+        ("git clone https://github.com/Sivam-dev/Acquill", "pip doesn't ship the TUI; the repo has tui/"),
+        ("cd Acquill/tui && bun install", "TUI deps; first time only (needs Bun from bun.sh)"),
+        ("bun start", "launches the chat TUI"),
+    ]
+    for i, (cmd, why) in enumerate(steps, 1):
+        body.append(f"  {i}. ", style="dim")
+        body.append(cmd, style=f"bold {BRAND_PRIMARY}")
+        body.append(f"  [{why}]\n", style="dim")
+
+    body.append("\nTUI best experience:\n", style="bold")
+    tips = [
+        "Answer the 3 onboarding questions (learning / struggling / solved) so replies personalize from day one.",
+        "Work inside a git repo with monitoring ON — diffs auto-track, no manual reporting (commit once with git add -A && git commit, new files stay invisible otherwise).",
+        "If your repo has no commits yet, chat tells you at startup — one commit activates tracking.",
+        "Tell it struggles, solves, and newly touched topics as they happen.",
+        "Use remind for overdue reviews, digest for weekly summaries, patterns for recurring gaps.",
+        "TUI + CLI share one DB: chat in the TUI, review in the CLI.",
+    ]
+    for tip in tips:
+        body.append("  • ", style=SUCCESS_COLOR)
+        body.append(f"{tip}\n", style="dim")
+
+    console.print(Panel(body, border_style=BRAND_PRIMARY, padding=(1, 2)))
+
+
+def render_tui_nudge(console: Console):
+    """Highlighted label pointing chat users to the TUI for best experience"""
+    body = Text()
+    body.append("FOR THE BEST EXPERIENCE — USE THE ACQUILL TUI\n", style="bold bright_magenta")
+    body.append("Chat here works, but the TUI adds the banner, live thinking status,\n", style="dim")
+    body.append("git-tracked code cards, and aligned chat bubbles.\n", style="dim")
+    body.append("  1. git clone https://github.com/Sivam-dev/Acquill", style="bold bright_cyan")
+    body.append("  [pip doesn't ship the TUI]\n", style="dim")
+    body.append("  2. cd Acquill/tui && bun install", style="bold bright_cyan")
+    body.append("  [first time only]\n", style="dim")
+    body.append("  3. bun start", style="bold bright_cyan")
+    body.append("  [launch it]", style="dim")
+
+    console.print(Panel(body, border_style="bright_magenta", padding=(1, 2)))
+
+
 def render_user_message(console: Console, message: str):
     """Display a user message with consistent styling"""
     panel = Panel(
