@@ -107,7 +107,7 @@ let lastDiffDigest = "";
 async function isGitRepo(): Promise<boolean> {
   try {
     const proc = Bun.spawn(["git", "rev-parse", "--is-inside-work-tree"], {
-      cwd: PROJECT_ROOT,
+      cwd: process.cwd(),
       stdout: "pipe",
       stderr: "pipe",
     });
@@ -125,7 +125,7 @@ async function isGitRepo(): Promise<boolean> {
 async function readGitDiff(): Promise<{ diff: string; files: string } | null> {
   try {
     const diffProc = Bun.spawn(["git", "diff"], {
-      cwd: PROJECT_ROOT,
+      cwd: process.cwd(),
       stdout: "pipe",
       stderr: "pipe",
     });
@@ -139,7 +139,7 @@ async function readGitDiff(): Promise<{ diff: string; files: string } | null> {
     if (!diff) return null;
 
     const filesProc = Bun.spawn(["git", "diff", "--name-only"], {
-      cwd: PROJECT_ROOT,
+      cwd: process.cwd(),
       stdout: "pipe",
       stderr: "pipe",
     });
@@ -266,7 +266,7 @@ let onboardingStep = 0;
 async function hasCommit(): Promise<boolean> {
   try {
     const rev = Bun.spawn(["git", "rev-parse", "HEAD"], {
-      cwd: PROJECT_ROOT,
+      cwd: process.cwd(),
       stdout: "pipe",
       stderr: "pipe",
     });
@@ -277,7 +277,7 @@ async function hasCommit(): Promise<boolean> {
     ]);
     if (revCode !== 0 || !revOut.trim()) return false;
     const ls = Bun.spawn(["git", "ls-files"], {
-      cwd: PROJECT_ROOT,
+      cwd: process.cwd(),
       stdout: "pipe",
       stderr: "pipe",
     });

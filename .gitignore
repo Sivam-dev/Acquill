@@ -20,6 +20,10 @@ dist/
 node_modules/
 *.tsbuildinfo
 
+# agent skills (dev-time only, not part of the product)
+.agents/
+skills-lock.json
+
 # logs
 *.log
 
