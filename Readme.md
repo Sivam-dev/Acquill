@@ -68,6 +68,7 @@ Your login persists across restarts (tokens are saved on your machine): you only
 | Command | What it does |
 |---|---|
 | `acquill init` | First-time setup (Groq + Jina keys). Flags: `--non-interactive`, `--force` |
+| `acquill guide` | Setup order with reasons + TUI best-experience tips |
 | `acquill chat` | Start interactive chat + background git monitoring |
 | `acquill chat --no-git` | Chat with auto code analysis turned off |
 | `acquill remind` | Check overdue review reminders |
@@ -78,6 +79,28 @@ Your login persists across restarts (tokens are saved on your machine): you only
 | `acquill signup` / `login` / `logout` | Account management |
 | `acquill whoami` | Show the logged-in user |
 | `acquill reset-password` | Send a password-reset email |
+
+## Guide
+
+New here? Run one command:
+
+```bash
+acquill guide
+```
+
+It prints the setup order with why each step exists, plus TUI tips for the best experience. It also appears automatically before every setup and account command, never inside `chat`, `remind`, `digest`, or `patterns`.
+
+## TUI (best experience)
+
+The terminal UI lives in `tui/` and is not shipped on PyPI:
+
+```bash
+git clone https://github.com/Sivam-dev/Acquill
+cd Acquill/tui && bun install   # first time only, needs Bun: bun.sh
+bun start
+```
+
+For the best experience: answer the 3 onboarding questions (learning, struggling, solved) so replies personalize from day one, work inside a git repo with monitoring ON so diffs auto-track (commit once with `git add -A && git commit`, otherwise new files stay invisible to tracking), report struggles/solves/new topics as they happen, and review with `remind`, `digest`, and `patterns`. If the repo has no commits yet, Acquill reminds you at chat startup. TUI + CLI share one database: chat in the TUI, review in the CLI.
 
 ## Configuration
 
@@ -125,9 +148,10 @@ acquill/
 
 ## Changelog
 
+- **v0.1.2**: Readme cleanup (no em dashes, release badge).
 - **v0.1.1**: Rewritten readme; shared-database setup (no per-user Supabase config); lazy model clients so the CLI works before keys exist.
 - **v0.1.0**: Initial release.
 
 ## Status & license
 
-Acquill is in active development (`v0.1.1`), MIT licensed: see [LICENSE](https://github.com/Sivam-dev/Acquill/blob/main/LICENSE).
+Acquill is in active development (`v0.1.2`), MIT licensed: see [LICENSE](https://github.com/Sivam-dev/Acquill/blob/main/LICENSE).

@@ -18,6 +18,10 @@ dist/
 
 # node (ascii tooling scratch installs)
 node_modules/
+*.tsbuildinfo
+
+# logs
+*.log
 
 # os
 .DS_Store

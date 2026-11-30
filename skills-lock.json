@@ -104,6 +104,13 @@
       "skillPath": "skills/misc/migrate-to-shoehorn/SKILL.md",
       "computedHash": "a63549df6d5b5c6595029f8c504ccf31a12f01312f03db70da4b45cb10ba5ca8"
     },
+    "opentui": {
+      "source": "anomalyco/opentui",
+      "commit": "491f2a14c26a633206f1e057c834889de3fed00b",
+      "sourceType": "github",
+      "skillPath": "packages/web/src/content/SKILL.md",
+      "computedHash": "1bbedc51ba402fb4b62715426a10969f0802829b37ec3f228d63d1d3f7f54a05"
+    },
     "pr": {
       "source": "mattpocock/skills",
       "sourceType": "github",
