@@ -180,8 +180,8 @@ def render_guide(console: Console):
         ("acquill init", "saves Groq + Jina keys on your machine; asked once, never uploaded"),
         ("acquill signup", "creates your account; first time only"),
         ("acquill login", "unlocks your learning DB; session persists across restarts"),
-        ("git clone https://github.com/Sivam-dev/Acquill", "pip doesn't ship the TUI; the repo has tui/"),
-        ("cd Acquill/tui && bun install", "TUI deps; first time only (needs Bun from bun.sh)"),
+        ("git clone https://github.com/Sivam-dev/LearngTrack", "pip doesn't ship the TUI; the repo has tui/"),
+        ("cd LearngTrack/tui && bun install", "TUI deps; first time only (needs Bun from bun.sh)"),
         ("bun start", "launches the chat TUI"),
     ]
     for i, (cmd, why) in enumerate(steps, 1):
@@ -211,9 +211,9 @@ def render_tui_nudge(console: Console):
     body.append("FOR THE BEST EXPERIENCE — USE THE ACQUILL TUI\n", style="bold bright_magenta")
     body.append("Chat here works, but the TUI adds the banner, live thinking status,\n", style="dim")
     body.append("git-tracked code cards, and aligned chat bubbles.\n", style="dim")
-    body.append("  1. git clone https://github.com/Sivam-dev/Acquill", style="bold bright_cyan")
+    body.append("  1. git clone https://github.com/Sivam-dev/LearngTrack", style="bold bright_cyan")
     body.append("  [pip doesn't ship the TUI]\n", style="dim")
-    body.append("  2. cd Acquill/tui && bun install", style="bold bright_cyan")
+    body.append("  2. cd LearngTrack/tui && bun install", style="bold bright_cyan")
     body.append("  [first time only]\n", style="dim")
     body.append("  3. bun start", style="bold bright_cyan")
     body.append("  [launch it]", style="dim")

@@ -94,8 +94,8 @@ It prints the setup order with why each step exists, plus TUI tips for the best 
 The terminal UI lives in `tui/` and is not shipped on PyPI:
 
 ```bash
-git clone https://github.com/Sivam-dev/Acquill
-cd Acquill/tui && bun install   # first time only, needs Bun: bun.sh
+git clone https://github.com/Sivam-dev/LearngTrack
+cd LearngTrack/tui && bun install   # first time only, needs Bun: bun.sh
 bun start
 ```
 
