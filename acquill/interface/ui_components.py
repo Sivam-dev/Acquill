@@ -181,8 +181,9 @@ def render_guide(console: Console):
         ("acquill signup", "creates your account; first time only"),
         ("acquill login", "unlocks your learning DB; session persists across restarts"),
         ("git clone https://github.com/Sivam-dev/Acquill", "pip doesn't ship the TUI; the repo has tui/"),
-        ("cd Acquill/tui && bun install", "TUI deps; first time only (needs Bun from bun.sh)"),
-        ("acquill tui", "launches the chat TUI from your code folder (or cd tui && bun start)"),
+        ("cd Acquill/tui && bun install", "one time only: installs TUI deps (needs Bun)"),
+        ("exit Acquill/tui (or just restart your IDE)", "leave the TUI folder — open a fresh terminal where your code lives"),
+        ("acquill tui", "run it where you will be working — after a restart just run it, else cd to your folder first"),
     ]
     for i, (cmd, why) in enumerate(steps, 1):
         body.append(f"  {i}. ", style="dim")
@@ -197,7 +198,7 @@ def render_guide(console: Console):
         "Tell it struggles, solves, and newly touched topics as they happen.",
         "Use remind for overdue reviews, digest for weekly summaries, patterns for recurring gaps.",
         "TUI + CLI share one DB: chat in the TUI, review in the CLI.",
-        "Shortcut: from any code folder, run acquill tui instead of cd-ing into tui/ first.",
+        "Shortcut: from any code folder, run acquill tui instead of cd-ing into tui/ first. Caution: it tracks the folder you launch from — start it where your code lives.",
     ]
     for tip in tips:
         body.append("  • ", style=SUCCESS_COLOR)
@@ -216,7 +217,7 @@ def render_tui_nudge(console: Console):
     body.append("  [pip doesn't ship the TUI]\n", style="dim")
     body.append("  2. cd Acquill/tui && bun install", style="bold bright_cyan")
     body.append("  [first time only]\n", style="dim")
-    body.append("  3. bun start", style="bold bright_cyan")
+    body.append("  3. exit that folder, then acquill tui in your code folder", style="bold bright_cyan")
     body.append("  [launch it]", style="dim")
 
     console.print(Panel(body, border_style="bright_magenta", padding=(1, 2)))
