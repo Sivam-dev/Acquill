@@ -70,6 +70,7 @@ Your login persists across restarts (tokens are saved on your machine): you only
 | `acquill guide` | Setup order with reasons + TUI best-experience tips |
 | `acquill chat` | Start interactive chat + background git monitoring |
 | `acquill chat --no-git` | Chat with auto code analysis turned off |
+| `acquill tui` | Launch the chat TUI from your code folder |
 | `acquill remind` | Check overdue review reminders |
 | `acquill digest [--days 7]` | Progress summary for the last N days |
 | `acquill patterns` | Recurring struggle-pattern insights |
@@ -94,12 +95,12 @@ It prints the setup order with why each step exists, plus TUI tips for the best 
 The terminal UI lives in `tui/` and is not shipped on PyPI:
 
 ```bash
-git clone https://github.com/Sivam-dev/LearngTrack
-cd LearngTrack/tui && bun install   # first time only, needs Bun: bun.sh
+git clone https://github.com/Sivam-dev/Acquill
+cd Acquill/tui && bun install   # first time only, needs Bun: bun.sh
 acquill tui   # easiest: run from your code folder (or cd tui && bun start)
 ```
 
-For the best experience: answer the 3 onboarding questions (learning, struggling, solved) so replies personalize from day one, work inside a git repo with monitoring ON so diffs auto-track (commit once with `git add -A && git commit`, otherwise new files stay invisible to tracking), report struggles/solves/new topics as they happen, and review with `remind`, `digest`, and `patterns`. If the repo has no commits yet, Acquill reminds you at chat startup. TUI + CLI share one database: chat in the TUI, review in the CLI.
+For the best experience: answer the 3 onboarding questions (learning, struggling, solved) so replies personalize from day one, work inside a git repo with monitoring ON so diffs auto-track (after git init these two are compulsory at least once: `git add -A && git commit -m "initial commit"` — repeat for every new file/folder, otherwise they stay invisible to tracking), report struggles/solves/new topics as they happen, and review with `remind`, `digest`, and `patterns`. If the repo has no commits yet, Acquill reminds you at chat startup. TUI + CLI share one database: chat in the TUI, review in the CLI.
 
 ## Configuration
 
@@ -147,10 +148,11 @@ acquill/
 
 ## Changelog
 
+- **v0.1.3**: TUI launcher command, setup guide with auto-show, digest/patterns repaired, git monitoring in the TUI.
 - **v0.1.2**: Readme cleanup (no em dashes, release badge).
 - **v0.1.1**: Rewritten readme; shared-database setup (no per-user Supabase config); lazy model clients so the CLI works before keys exist.
 - **v0.1.0**: Initial release.
 
 ## Status & license
 
-Acquill is in active development (`v0.1.2`), MIT licensed: see [LICENSE](https://github.com/Sivam-dev/Acquill/blob/main/LICENSE).
+Acquill is in active development (`v0.1.3`), MIT licensed: see [LICENSE](https://github.com/Sivam-dev/Acquill/blob/main/LICENSE).

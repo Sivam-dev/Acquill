@@ -296,13 +296,13 @@ gitMonitoring = await isGitRepo();
 const committed = gitMonitoring ? await hasCommit() : false;
 let gitNote: string;
 if (!gitMonitoring) {
-  gitStatus.content = t`${fg(DIM_COLOR)("Git monitoring: OFF — run git init here to enable code tracking")}`;
+  gitStatus.content = t`${bold(fg("#EAB308")("Git monitoring: OFF - after git init, run git add -A and git commit \"initial commit\", then relaunch the TUI"))}`;
   gitNote =
-    "Git monitoring: OFF — this folder isn't a git repo yet, so run git init here and commit once (git add -A && git commit) to enable code tracking.";
+    "Git monitoring: OFF — this folder isn't a git repo yet. Run git init here — then these two are compulsory, at least once: git add -A && git commit -m \"initial commit\". Do the same for every file/folder you create, and push to GitHub — only committed files can be tracked, and that's how I track all your code changes and help you grow.";
 } else if (!committed) {
-  gitStatus.content = t`${fg(DIM_COLOR)("Git monitoring: ON (no commits yet — commit once to activate)")}`;
+  gitStatus.content = t`${bold(fg("#EAB308")("Git monitoring: ON (no commits yet - commit once, then relaunch the TUI)"))}`;
   gitNote =
-    "Git monitoring is ready but idle — this repo has no commits yet, so run git add -A && git commit once and I'll start tracking code changes.";
+    "Git monitoring is ready but idle — this repo has no commits yet. These two are compulsory, at least once: git add -A && git commit -m \"initial commit\" — and repeat for every new file/folder you create, so I can track code changes across all your files.";
 } else {
   gitStatus.content = t`${fg(DIM_COLOR)("Git monitoring: ON (every 5m) — code changes tracked")}`;
   gitNote = "Git monitoring: ON — I'll also track code changes here.";

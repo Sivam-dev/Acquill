@@ -434,9 +434,9 @@ def chat(
     render_welcome_panel(console, CHECK_INTERVAL, git_enabled=monitoring_active)
     render_tui_nudge(console)
     if git_enabled and not in_repo:
-        console.print("[yellow]⚠ Not a git repo — run `git init` here and commit once (`git add -A && git commit`) to enable code tracking.[/yellow]\n")
+        console.print("[yellow]⚠ Not a git repo — run `git init` here. Then these two are compulsory, at least once: `git add -A && git commit -m \"initial commit\"` (repeat for every new file/folder), and push to GitHub. Only committed files can be tracked.[/yellow]\n")
     elif monitoring_active and not _has_commit():
-        console.print("[yellow]⚠ Repo has no commits yet — run `git add -A && git commit` once, or new files stay invisible to tracking.[/yellow]\n")
+        console.print("[yellow]⚠ Repo has no commits yet — run `git add -A && git commit -m \"initial commit\"` (compulsory at least once; repeat for every new file/folder), or Acquill can't track them.[/yellow]\n")
 
     _stop_background.clear()
     if monitoring_active:
@@ -502,8 +502,8 @@ def tui():
     entry = Path(acquill_pkg.__file__).resolve().parent.parent / "tui" / "index.ts"
     if not entry.is_file():
         console.print("[yellow]The TUI is not inside the pip package.[/yellow]")
-        console.print("[dim]git clone https://github.com/Sivam-dev/LearnigTrack")
-        console.print("cd LearngTrack/tui && bun install && bun start[/dim]\n")
+        console.print("[dim]git clone https://github.com/Sivam-dev/Acquill")
+        console.print("cd Acquill/tui && bun install && bun start[/dim]\n")
         raise typer.Exit(code=1)
 
     console.print("[dim]Launching TUI — it watches this folder for git changes.[/dim]\n")

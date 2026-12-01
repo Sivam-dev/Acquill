@@ -180,8 +180,8 @@ def render_guide(console: Console):
         ("acquill init", "saves Groq + Jina keys on your machine; asked once, never uploaded"),
         ("acquill signup", "creates your account; first time only"),
         ("acquill login", "unlocks your learning DB; session persists across restarts"),
-        ("git clone https://github.com/Sivam-dev/LearngTrack", "pip doesn't ship the TUI; the repo has tui/"),
-        ("cd LearngTrack/tui && bun install", "TUI deps; first time only (needs Bun from bun.sh)"),
+        ("git clone https://github.com/Sivam-dev/Acquill", "pip doesn't ship the TUI; the repo has tui/"),
+        ("cd Acquill/tui && bun install", "TUI deps; first time only (needs Bun from bun.sh)"),
         ("acquill tui", "launches the chat TUI from your code folder (or cd tui && bun start)"),
     ]
     for i, (cmd, why) in enumerate(steps, 1):
@@ -192,11 +192,12 @@ def render_guide(console: Console):
     body.append("\nTUI best experience:\n", style="bold")
     tips = [
         "Answer the 3 onboarding questions (learning / struggling / solved) so replies personalize from day one.",
-        "Work inside a git repo with monitoring ON — diffs auto-track, no manual reporting (commit once with git add -A && git commit, new files stay invisible otherwise).",
+        "Work inside a git repo with monitoring ON — diffs auto-track, no manual reporting (after git init these two are compulsory at least once: git add -A && git commit -m \"initial commit\" — repeat for every new file/folder, otherwise they stay invisible).",
         "If your repo has no commits yet, chat tells you at startup — one commit activates tracking.",
         "Tell it struggles, solves, and newly touched topics as they happen.",
         "Use remind for overdue reviews, digest for weekly summaries, patterns for recurring gaps.",
         "TUI + CLI share one DB: chat in the TUI, review in the CLI.",
+        "Shortcut: from any code folder, run acquill tui instead of cd-ing into tui/ first.",
     ]
     for tip in tips:
         body.append("  • ", style=SUCCESS_COLOR)
@@ -211,9 +212,9 @@ def render_tui_nudge(console: Console):
     body.append("FOR THE BEST EXPERIENCE — USE THE ACQUILL TUI\n", style="bold bright_magenta")
     body.append("Chat here works, but the TUI adds the banner, live thinking status,\n", style="dim")
     body.append("git-tracked code cards, and aligned chat bubbles.\n", style="dim")
-    body.append("  1. git clone https://github.com/Sivam-dev/LearngTrack", style="bold bright_cyan")
+    body.append("  1. git clone https://github.com/Sivam-dev/Acquill", style="bold bright_cyan")
     body.append("  [pip doesn't ship the TUI]\n", style="dim")
-    body.append("  2. cd LearngTrack/tui && bun install", style="bold bright_cyan")
+    body.append("  2. cd Acquill/tui && bun install", style="bold bright_cyan")
     body.append("  [first time only]\n", style="dim")
     body.append("  3. bun start", style="bold bright_cyan")
     body.append("  [launch it]", style="dim")
