@@ -501,10 +501,35 @@ def tui():
 
     entry = Path(acquill_pkg.__file__).resolve().parent.parent / "tui" / "index.ts"
     if not entry.is_file():
-        console.print("[yellow]The TUI is not inside the pip package.[/yellow]")
-        console.print("[dim]git clone https://github.com/Sivam-dev/Acquill")
-        console.print("[dim]cd Acquill/tui && bun install && bun start[/dim]\n")
-        raise typer.Exit(code=1)
+        # pip installs don't ship the TUI, so fetch it once into the
+        # user's home folder and reuse it on every later run.
+        home_repo = Path.home() / ".acquill" / "repo"
+        entry = home_repo / "tui" / "index.ts"
+        if not entry.is_file():
+            # Clear any half-finished fetch so a retry starts clean.
+            shutil.rmtree(home_repo, ignore_errors=True)
+            if shutil.which("git") is None:
+                console.print("[yellow]Git is required to fetch the TUI on first run. Install git, then run acquill tui again.[/yellow]")
+                raise typer.Exit(code=1)
+            console.print("[dim]First run: fetching the TUI (one-time setup)...[/dim]")
+            try:
+                subprocess.run(
+                    ["git", "clone", "--depth", "1",
+                     "https://github.com/Sivam-dev/Acquill", str(home_repo)],
+                    check=True,
+                )
+                subprocess.run(
+                    ["bun", "install"],
+                    cwd=str(home_repo / "tui"),
+                    shell=(os.name == "nt"),
+                    check=True,
+                )
+            except Exception:
+                shutil.rmtree(home_repo, ignore_errors=True)
+                console.print("[yellow]Couldn't fetch the TUI automatically. Do it manually:[/yellow]")
+                console.print("[dim]git clone https://github.com/Sivam-dev/Acquill[/dim]")
+                console.print("[dim]cd Acquill/tui && bun install, exit the folder, then acquill tui from your code[/dim]\n")
+                raise typer.Exit(code=1)
 
     console.print("[dim]Launching TUI — it watches this folder for git changes.[/dim]\n")
     # NOTE: shell=True on Windows because Bun is usually an npm .cmd

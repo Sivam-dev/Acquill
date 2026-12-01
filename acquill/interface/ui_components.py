@@ -180,10 +180,7 @@ def render_guide(console: Console):
         ("acquill init", "saves Groq + Jina keys on your machine; asked once, never uploaded"),
         ("acquill signup", "creates your account; first time only"),
         ("acquill login", "unlocks your learning DB; session persists across restarts"),
-        ("git clone https://github.com/Sivam-dev/Acquill", "pip doesn't ship the TUI; the repo has tui/"),
-        ("cd Acquill/tui && bun install", "one time only: installs TUI deps (needs Bun)"),
-        ("exit Acquill/tui (or just restart your IDE)", "leave the TUI folder — open a fresh terminal where your code lives"),
-        ("acquill tui", "run it where you will be working — after a restart just run it, else cd to your folder first"),
+        ("acquill tui", "from your code folder - fetches the TUI on first run (needs git and Bun), then launches it"),
     ]
     for i, (cmd, why) in enumerate(steps, 1):
         body.append(f"  {i}. ", style="dim")
@@ -199,6 +196,7 @@ def render_guide(console: Console):
         "Use remind for overdue reviews, digest for weekly summaries, patterns for recurring gaps.",
         "TUI + CLI share one DB: chat in the TUI, review in the CLI.",
         "Shortcut: from any code folder, run acquill tui instead of cd-ing into tui/ first. Caution: it tracks the folder you launch from — start it where your code lives.",
+        "First launch fetches the TUI itself (one time, needs git, Bun and internet).",
     ]
     for tip in tips:
         body.append("  • ", style=SUCCESS_COLOR)
@@ -213,12 +211,8 @@ def render_tui_nudge(console: Console):
     body.append("FOR THE BEST EXPERIENCE — USE THE ACQUILL TUI\n", style="bold bright_magenta")
     body.append("Chat here works, but the TUI adds the banner, live thinking status,\n", style="dim")
     body.append("git-tracked code cards, and aligned chat bubbles.\n", style="dim")
-    body.append("  1. git clone https://github.com/Sivam-dev/Acquill", style="bold bright_cyan")
-    body.append("  [pip doesn't ship the TUI]\n", style="dim")
-    body.append("  2. cd Acquill/tui && bun install", style="bold bright_cyan")
-    body.append("  [first time only]\n", style="dim")
-    body.append("  3. exit that folder, then acquill tui in your code folder", style="bold bright_cyan")
-    body.append("  [launch it]", style="dim")
+    body.append("  1. acquill tui from your code folder", style="bold bright_cyan")
+    body.append("  [fetches the TUI on first run - needs git and Bun]", style="dim")
 
     console.print(Panel(body, border_style="bright_magenta", padding=(1, 2)))
 
