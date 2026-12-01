@@ -503,7 +503,7 @@ def tui():
     if not entry.is_file():
         console.print("[yellow]The TUI is not inside the pip package.[/yellow]")
         console.print("[dim]git clone https://github.com/Sivam-dev/Acquill")
-        console.print("cd Acquill/tui && bun install && bun start[/dim]\n")
+        console.print("[dim]cd Acquill/tui && bun install && bun start[/dim]\n")
         raise typer.Exit(code=1)
 
     console.print("[dim]Launching TUI — it watches this folder for git changes.[/dim]\n")
