@@ -2,7 +2,10 @@ import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dir, "..");
 
-const PYTHON_BIN = "C:/LearningTrack/envs/Scripts/python.exe";
+// The `acquill tui` command tells us which Python to use (the same
+// interpreter acquill itself runs on) via the ACQUILL_PYTHON env var.
+// Fall back to plain `python` so `bun start` still works standalone.
+const PYTHON_BIN = process.env.ACQUILL_PYTHON || "python";
 
 const AGENT_SCRIPT = [
   "import json, sys",

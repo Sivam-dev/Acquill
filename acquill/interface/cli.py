@@ -534,7 +534,14 @@ def tui():
     console.print("[dim]Launching TUI — it watches this folder for git changes.[/dim]\n")
     # NOTE: shell=True on Windows because Bun is usually an npm .cmd
     # shim, which CreateProcess can't start directly.
-    subprocess.run(["bun", str(entry)], cwd=os.getcwd(), shell=(os.name == "nt"))
+    # Pass our own interpreter down so the TUI spawns the right Python
+    # on any machine (assistant.ts reads ACQUILL_PYTHON, no hardcoding).
+    subprocess.run(
+        ["bun", str(entry)],
+        cwd=os.getcwd(),
+        shell=(os.name == "nt"),
+        env={**os.environ, "ACQUILL_PYTHON": sys.executable},
+    )
 
 
 @app.command()
