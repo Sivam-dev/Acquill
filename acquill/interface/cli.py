@@ -496,7 +496,10 @@ def tui():
     import acquill as acquill_pkg
 
     if shutil.which("bun") is None:
-        console.print("[yellow]Bun is required for the TUI. Install it from https://bun.sh[/yellow]")
+        console.print("[yellow]Bun is required for the TUI.[/yellow]")
+        console.print("[dim]1. Open https://bun.sh and click Install (top right).[/dim]")
+        console.print("[dim]2. Install with npm for a smooth setup: npm install -g bun[/dim]")
+        console.print("[dim]3. Then run acquill tui again.[/dim]")
         raise typer.Exit(code=1)
 
     entry = Path(acquill_pkg.__file__).resolve().parent.parent / "tui" / "index.ts"
@@ -612,9 +615,9 @@ def signup():
     try:
         result = auth_signup(email, password)
         render_success_message(
-            console, 
+            console,
             "Account created successfully!",
-            "Check your email to verify your account."
+            "Check your inbox and click the confirmation link, then run acquill login."
         )
     except Exception as e:
         render_error_message(console, "Signup failed", str(e))

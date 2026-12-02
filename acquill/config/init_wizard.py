@@ -195,7 +195,7 @@ def run_init_wizard(interactive: bool = True, force: bool = False) -> bool:
             f"[dim]Location: {get_config_path()}[/dim]\n\n"
             f"[cyan]Next steps:[/cyan]\n"
             f"  1. Run [bold]acquill login[/bold] to authenticate\n"
-            f"  2. Run [bold]acquill chat[/bold] to start learning\n\n"
+            f"  2. Run [bold]acquill tui[/bold] for the best experience\n\n"
             f"[dim]Note: Your .env file was not modified.[/dim]",
             border_style="green",
             title="🎉 Setup Complete"

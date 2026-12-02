@@ -92,10 +92,16 @@ It prints the setup order with why each step exists, plus TUI tips for the best 
 
 ## TUI (best experience)
 
-The terminal UI lives in `tui/` and is not shipped on PyPI:
+The terminal UI lives in `tui/` and is not shipped on PyPI. It needs Bun — open https://bun.sh, click Install (top right), then install with npm for a smooth setup:
 
 ```bash
-acquill tui   # run from your code folder - fetches the TUI on first run (needs git and Bun)
+npm install -g bun
+```
+
+Then, from your code folder:
+
+```bash
+acquill tui   # fetches the TUI on first run (needs git)
 ```
 
 Hacking on Acquill itself? `git clone https://github.com/Sivam-dev/Acquill`
@@ -148,13 +154,14 @@ acquill/
 
 ## Changelog
 
-- **v0.1.5**: `acquill tui` fetches the TUI on first run; setup guide shortened.
-- **v0.1.4**: Fix `acquill tui` crash when the TUI is not installed.
-- **v0.1.3**: TUI launcher command, setup guide with auto-show, digest/patterns repaired, git monitoring in the TUI.
-- **v0.1.2**: Readme cleanup (no em dashes, release badge).
-- **v0.1.1**: Rewritten readme; shared-database setup (no per-user Supabase config); lazy model clients so the CLI works before keys exist.
-- **v0.1.0**: Initial release.
+- **v0.1.6**: TUI auto-detects your Python via ACQUILL_PYTHON (fixes replies failing on any machine but the dev's); setup recommends `acquill tui`; clearer Bun install steps.
+- **v0.1.5** [DO NOT USE — upgrade to v0.1.6]: `acquill tui` fetches the TUI on first run; setup guide shortened.
+- **v0.1.4** [DO NOT USE — upgrade to v0.1.6]: Fix `acquill tui` crash when the TUI is not installed.
+- **v0.1.3** [DO NOT USE — upgrade to v0.1.6]: TUI launcher command, setup guide with auto-show, digest/patterns repaired, git monitoring in the TUI.
+- **v0.1.2** [DO NOT USE — upgrade to v0.1.6]: Readme cleanup (no em dashes, release badge).
+- **v0.1.1** [DO NOT USE — upgrade to v0.1.6]: Rewritten readme; shared-database setup (no per-user Supabase config); lazy model clients so the CLI works before keys exist.
+- **v0.1.0** [DO NOT USE — upgrade to v0.1.6]: Initial release.
 
 ## Status & license
 
-Acquill is in active development (`v0.1.5`), MIT licensed: see [LICENSE](https://github.com/Sivam-dev/Acquill/blob/main/LICENSE).
+Acquill is in active development (`v0.1.6`), MIT licensed: see [LICENSE](https://github.com/Sivam-dev/Acquill/blob/main/LICENSE).

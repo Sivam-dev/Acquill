@@ -34,7 +34,7 @@ export async function getAssistantReply(userMessage: string): Promise<string> {
       stderr: "pipe",
     });
   } catch {
-    return "I couldn't start the Python agent. Check PYTHON_BIN at the top of tui/assistant.ts.";
+    return "I couldn't start the Python agent. Check that ACQUILL_PYTHON points at a working Python, or that 'python' is on your PATH.";
   }
 
   const [out, errText, exitCode] = await Promise.all([
