@@ -154,7 +154,7 @@ acquill/
 
 ## Changelog
 
-- **v0.1.7**: Default LLM switched to Qwen 3.8 27B (`qwen/qwen3.8-27b` on Groq); existing installs auto-migrate on next run.
+- **v0.1.7**: Per-user data isolation on the shared database (authenticated Supabase user id everywhere, per-user topic uniqueness, ownership-checked storage, RLS + integrity migrations); LLM default stays `openai/gpt-oss-20b` on Groq.
 - **v0.1.6** [DO NOT USE — upgrade to v0.1.7]: TUI auto-detects your Python via ACQUILL_PYTHON (fixes replies failing on any machine but the dev's); setup recommends `acquill tui`; clearer Bun install steps.
 - **v0.1.5** [DO NOT USE — upgrade to v0.1.7]: `acquill tui` fetches the TUI on first run; setup guide shortened.
 - **v0.1.4** [DO NOT USE — upgrade to v0.1.7]: Fix `acquill tui` crash when the TUI is not installed.
