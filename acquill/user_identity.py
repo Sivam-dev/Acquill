@@ -1,11 +1,13 @@
 """
-Per-machine user identity for per-user data separation.
+Per-machine legacy identity + topic-name normalization.
 
-Acquill is installed per computer, not per account, so "which user"
-means "which machine": a random ID saved once in a small file in the
-user's home folder (~/.acquill/user_id). The same computer always gets
-the same ID; different computers get different IDs, so their rows in
-the shared database never mix.
+Ownership of database rows uses ONLY the authenticated Supabase Auth UUID
+(see acquill.config.auth.get_authenticated_user_id). The machine id below
+is legacy: it must never be written to, or used to filter, user-owned
+tables. It remains for backward compatibility only.
+
+normalize_topic_name() is the shared spelling rule used before topic
+lookup/creation so one user never gets two rows for one topic.
 """
 
 import uuid
@@ -18,7 +20,11 @@ def _identity_file() -> Path:
 
 
 def get_user_id() -> str:
-    """Return this machine's stable user ID, creating and saving it on first run."""
+    """Return this machine's legacy stable ID (NOT a database owner id).
+
+    Legacy only: never use this for user-owned Supabase rows. Database
+    ownership is the authenticated Supabase Auth UUID.
+    """
     path = _identity_file()
     try:
         saved = path.read_text(encoding="utf-8").strip()

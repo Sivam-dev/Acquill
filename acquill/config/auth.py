@@ -120,12 +120,15 @@ class AuthRequiredError(RuntimeError):
 
 
 def get_authenticated_user_id() -> str:
-    """Return the authenticated Supabase user id.
+    """Return the authenticated Supabase user id (Auth UUID, as a string).
 
     Single identity for all per-user data. Never trusts a client-supplied
-    user_id. Raises AuthRequiredError with a meaningful message when the
-    session is missing, invalid, or expired (never returns None).
+    user_id. The id must be a valid UUID; anything else raises
+    AuthRequiredError. Raises AuthRequiredError with a meaningful message
+    when the session is missing, invalid, or expired (never returns None).
     """
+    import uuid as _uuid
+
     try:
         result = supabase.auth.get_user()
     except Exception as e:
@@ -145,7 +148,13 @@ def get_authenticated_user_id() -> str:
         user_id = user.get("id", user_id)
     if not user_id:
         raise AuthRequiredError("Not logged in: cannot save learning event")
-    return str(user_id)
+    user_id = str(user_id)
+    try:
+        _uuid.UUID(user_id)
+    except ValueError:
+        logger.error("auth returned non-UUID user id")
+        raise AuthRequiredError("Invalid user identity format")
+    return user_id
 
 
 def classify_db_error(err: Exception) -> str | None:
