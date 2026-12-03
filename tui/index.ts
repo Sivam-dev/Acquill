@@ -352,8 +352,17 @@ input.on(InputRenderableEvents.ENTER, async (value: string) => {
   // Step through onboarding inside the same single reply.
   // Keep it natural: backend already helped, so just nudge once
   // and note auto-tracking covers the rest.
+  // Error replies come from the plumbing (spawn/agent/parse failures),
+  // not from Acquill — show them as-is, no nudge, no step advance.
+  const isErrorReply =
+    reply.startsWith("I couldn't start the Python agent") ||
+    reply.startsWith("The agent crashed") ||
+    reply.startsWith("Acquill ran into a problem") ||
+    reply.startsWith("Acquill finished without an answer") ||
+    reply.startsWith("I got an unreadable answer");
   let followUp = "";
-  if (onboardingStep === 0) {
+  if (!isErrorReply) {
+    if (onboardingStep === 0) {
     onboardingStep = 1;
     followUp = gitMonitoring
       ? "\n\nGot it. No need to list everything — I'll also spot struggles from your code. Anything else tripping you up? If none, just say so."
@@ -368,6 +377,7 @@ input.on(InputRenderableEvents.ENTER, async (value: string) => {
     followUp = gitMonitoring
       ? "\n\nLocked in. I'll warn on weak basics and quiz from mistakes — keep coding, I'll track from here."
       : "\n\nLocked in. I'll warn on weak basics, quiz from mistakes, and remind before fade. Ask me anything.";
+  }
   }
   addMessage("acquill", reply + followUp);
 });

@@ -11,7 +11,7 @@ from acquill.models.dsa_map import canonical
 from acquill.schemas import PatternState
 from acquill.prompts import PATTERN_ANALYSIS_SYSTEM_PROMPT
 from acquill.models import llm
-from acquill.config.auth import supabase
+from acquill.config.auth import supabase, get_authenticated_user_id, AuthRequiredError
 
 
 def collect_patterns_node(state: PatternState) -> PatternState:
@@ -23,12 +23,16 @@ def collect_patterns_node(state: PatternState) -> PatternState:
     """
 
     try:
-        topics_resp = supabase.table("topics").select("id, name").execute()
+        try:
+            pattern_user_id = get_authenticated_user_id()
+        except AuthRequiredError as e:
+            return {**state, "error": str(e), "patterns": []}
+        topics_resp = supabase.table("topics").select("id, name").eq("user_id", pattern_user_id).execute()
         names = {row["id"]: row.get("name") for row in (topics_resp.data or [])}
 
         hist_resp = supabase.table("topic_history").select(
             "topic_id, event_type, created_at"
-        ).eq("event_type", "struggled").order(
+        ).eq("user_id", pattern_user_id).eq("event_type", "struggled").order(
             "created_at", desc=False
         ).limit(1000).execute()
 

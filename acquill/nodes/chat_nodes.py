@@ -3,6 +3,7 @@ Chat processing nodes for the learning graph
 """
 
 import logging
+import re
 from datetime import datetime, timedelta
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 
@@ -15,9 +16,65 @@ from acquill.prompts import (
 )
 from acquill.models import embeddings, llm
 from acquill.models.dsa_map import canonical, prerequisites
-from acquill.config.auth import supabase
+from acquill.config.auth import (
+    supabase,
+    get_authenticated_user_id,
+    AuthRequiredError,
+    classify_db_error,
+)
+from acquill.user_identity import normalize_topic_name
 
 logger = logging.getLogger(__name__)
+
+
+def _is_unique_violation(err: Exception) -> bool:
+    """True if this looks like a Postgres unique-constraint violation (23505)."""
+    return classify_db_error(err) == "23505"
+
+
+def _is_fk_violation(err: Exception) -> bool:
+    """True for Postgres foreign-key violations (23503)."""
+    return classify_db_error(err) == "23503"
+
+
+def _is_not_null_violation(err: Exception) -> bool:
+    """True for Postgres not-null violations (23502)."""
+    return classify_db_error(err) == "23502"
+
+
+def _is_check_violation(err: Exception) -> bool:
+    """True for Postgres check-constraint violations (23514)."""
+    return classify_db_error(err) == "23514"
+
+
+def _storage_error(message: str, exc: Exception | None = None) -> str:
+    """Build a meaningful storage error without leaking private content."""
+    if exc is None:
+        return message
+    code = classify_db_error(exc)
+    if code:
+        return f"{message} (db {code})"
+    return f"{message}: {type(exc).__name__}"
+
+
+def _structured_invoke(model_cls, messages):
+    """Invoke the LLM for structured output with a no-tools fallback.
+
+    Prefers tool calling; if the model refuses the tool call (some Groq
+    models 400 with "tool choice is required, but model did not call a
+    tool"), retries once with plain JSON mode, which uses no tools at all.
+    Always returns a validated model instance either way.
+    """
+    try:
+        out = llm.with_structured_output(model_cls).invoke(messages)
+    except Exception as first_err:
+        try:
+            out = llm.with_structured_output(model_cls, method="json_mode").invoke(messages)
+        except Exception:
+            raise first_err
+    if isinstance(out, dict):
+        return model_cls.model_validate(out)
+    return out
 
 
 def init_state_node(state: LearningState) -> LearningState:
@@ -45,9 +102,7 @@ def extract_event_node(state: LearningState) -> LearningState:
         }
     
     try:
-        structured_llm = llm.with_structured_output(ExtractedEvent)
-        
-        response = structured_llm.invoke([
+        response = _structured_invoke(ExtractedEvent, [
             SystemMessage(content=EXTRACT_SYSTEM_PROMPT_STRUCTURED),
             HumanMessage(content=user_message)
         ])
@@ -61,6 +116,29 @@ def extract_event_node(state: LearningState) -> LearningState:
         }
         
     except Exception as e:
+        # Greetings / "what can you do" must never become an error —
+        # the model often answers those directly instead of calling the
+        # tool (Groq 400 tool_use_failed with failed_generation
+        # "Hey! How can I help you today?"). Fall back to a synthetic
+        # chit-chat event so the reply still comes from REPLY_SYSTEM_PROMPT
+        # in Acquill's voice, never as generic ChatGPT text.
+        text = (user_message or "").lower().strip()
+        words = set(re.findall(r"[a-z]+", text))
+        single_markers = {"hi", "hey", "hello", "yo", "acquill", "help"}
+        phrase_markers = (
+            "what can you do", "what can u do",
+            "who are you", "what are you", "your name",
+            "what do you do",
+        )
+        if (words & single_markers) or any(p in text for p in phrase_markers):
+            return {
+                **state,
+                "topic": "acquill intro",
+                "event_type": "asked",
+                "detail": f"User chit-chat: {user_message[:200]}",
+                "confidence": 1.0,
+                "skip_storage": True,
+            }
         return {
             **state,
             "error": f"Extraction failed: {str(e)}"
@@ -83,11 +161,9 @@ def analyze_diff_node(state: LearningState) -> LearningState:
         }
     
     try:
-        structured_llm = llm.with_structured_output(DiffAnalysis)
-        
         user_content = f"File: {filepath}\n\nDiff:\n{diff}"
         
-        response = structured_llm.invoke([
+        response = _structured_invoke(DiffAnalysis, [
             SystemMessage(content=DIFF_ANALYSIS_PROMPT_STRUCTURED),
             HumanMessage(content=user_content)
         ])
@@ -144,9 +220,15 @@ def check_dependencies_node(state: LearningState) -> LearningState:
         return {**state, "weak_prerequisites": []}
     
     try:
+        try:
+            dep_user_id = get_authenticated_user_id()
+        except AuthRequiredError:
+            logger.warning("dependency check skipped: not logged in")
+            return {**state, "weak_prerequisites": []}
+
         topics = supabase.table("topics").select(
             "id, name, confidence_score, next_review_at"
-        ).execute().data or []
+        ).eq("user_id", dep_user_id).execute().data or []
         
         by_name = {}
         for row in topics:
@@ -165,7 +247,7 @@ def check_dependencies_node(state: LearningState) -> LearningState:
         
         events = supabase.table("topic_history").select(
             "topic_id, event_type, created_at"
-        ).in_("topic_id", ids).order("created_at", desc=True).limit(500).execute().data or []
+        ).eq("user_id", dep_user_id).in_("topic_id", ids).order("created_at", desc=True).limit(500).execute().data or []
         
         by_topic = {}
         for event in events:
@@ -205,43 +287,74 @@ def store_event_node(state: LearningState) -> LearningState:
             "topic_id": None
         }
     
-    topic_name = state["topic"]
-    event_type = state["event_type"]
-    detail = state["detail"]
+    topic_name = normalize_topic_name(state.get("topic"))
+    # Greetings / capability questions are answered from the system prompt
+    # but never stored — avoids junk "acquill intro" rows.
+    if not topic_name or topic_name in ("acquill intro", "general", "smalltalk"):
+        return {**state, "topic_id": None, "skip_storage": True}
+    event_type = state.get("event_type")
+    detail = state.get("detail")
+    if not event_type or detail is None:
+        return {**state, "error": "Storage failed: missing event data (not-null)"}
 
     try:
-        user_resp = supabase.auth.get_user()
-        user = getattr(user_resp, "user", None)
-        user_id = getattr(user, "id", None)
-        if not user_id:
-            return {
-                **state,
-                "error": "Not logged in: cannot save learning event"
-            }
+        user_id = get_authenticated_user_id()
+    except AuthRequiredError as e:
+        logger.warning("store skipped: not logged in")
+        return {**state, "error": str(e)}
 
-        result = supabase.table('topics').select('id, confidence_score, review_interval_days').eq('name', topic_name).execute()
-        
-        if result.data:
-            topic_id = result.data[0]['id']
-            current_confidence = result.data[0]['confidence_score']
-            review_interval = result.data[0]['review_interval_days']
-        else:
-            new_topic = supabase.table('topics').insert({
-                'name': topic_name,
-                'user_id': user_id,
-                'confidence_score': 0.0,
-                'review_interval_days': 1
-            }).execute()
-            topic_id = new_topic.data[0]['id']
-            current_confidence = 0.0
-            review_interval = 1
-        
-        supabase.table('topic_history').insert({
-            'topic_id': topic_id,
+    try:
+        # Atomic get-or-create scoped to this user. ignore_duplicates=True
+        # makes the upsert non-destructive: an existing (user_id, name) row
+        # keeps its confidence/history instead of being reset to 0.0.
+        # Concurrent same-user creates merge instead of raising 23505.
+        up = supabase.table('topics').upsert({
+            'name': topic_name,
             'user_id': user_id,
-            'event_type': event_type,
-            'details': detail
-        }).execute()
+            'confidence_score': 0.0,
+            'review_interval_days': 1
+        }, on_conflict="user_id,name", ignore_duplicates=True).execute()
+        row = (up.data or [None])[0]
+        if row is None:
+            # Upsert reported no row (concurrent writer won the race):
+            # re-read OUR row only — never by name alone.
+            again = supabase.table('topics').select(
+                'id, user_id, confidence_score, review_interval_days'
+            ).eq('name', topic_name).eq('user_id', user_id).execute()
+            if not again.data:
+                logger.error("store failed: topic missing after upsert")
+                return {**state, "error": "Storage failed: topic row missing after upsert"}
+            row = again.data[0]
+        if row.get('user_id') != user_id:
+            logger.error("store blocked: topic ownership mismatch")
+            return {**state, "error": "Storage failed: cannot use another user's topic"}
+        topic_id = row['id']
+        current_confidence = row.get('confidence_score', 0.0)
+        review_interval = row.get('review_interval_days', 1)
+        # Legacy rows may predate these columns: NULL would crash the
+        # confidence math below, so fall back to fresh-topic defaults.
+        if current_confidence is None:
+            current_confidence = 0.0
+        if review_interval is None:
+            review_interval = 1
+
+        try:
+            supabase.table('topic_history').insert({
+                'topic_id': topic_id,
+                'user_id': user_id,
+                'event_type': event_type,
+                'details': detail
+            }).execute()
+        except Exception as hist_err:
+            code = classify_db_error(hist_err)
+            logger.warning("history insert failed db=%s", code or type(hist_err).__name__)
+            if code == "23503":
+                return {**state, "error": "Storage failed: invalid topic reference (foreign-key)"}
+            if code == "23502":
+                return {**state, "error": "Storage failed: missing required field (not-null)"}
+            if code == "23514":
+                return {**state, "error": "Storage failed: invalid value (check-constraint)"}
+            raise
         
         if event_type == "solved":
             new_confidence = min(100.0, current_confidence + 10.0)
@@ -253,7 +366,7 @@ def store_event_node(state: LearningState) -> LearningState:
                 'last_touched_at': datetime.now().isoformat(),
                 'next_review_at': next_review,
                 'review_interval_days': new_interval
-            }).eq('id', topic_id).execute()
+            }).eq('id', topic_id).eq('user_id', user_id).execute()
             
         elif event_type == "struggled":
             new_confidence = max(0.0, current_confidence - 5.0)
@@ -264,32 +377,71 @@ def store_event_node(state: LearningState) -> LearningState:
                 'last_touched_at': datetime.now().isoformat(),
                 'next_review_at': next_review,
                 'review_interval_days': 1
-            }).eq('id', topic_id).execute()
+            }).eq('id', topic_id).eq('user_id', user_id).execute()
             
         else:
             supabase.table('topics').update({
                 'last_touched_at': datetime.now().isoformat()
-            }).eq('id', topic_id).execute()
+            }).eq('id', topic_id).eq('user_id', user_id).execute()
         
-        embedding_vector = embeddings.embed_query(detail)
-        
-        supabase.table('documents').insert({
-            'topic_id': topic_id,
-            'user_id': user_id,
-            'content': detail,
-            'embedding': embedding_vector
-        }).execute()
+        try:
+            embedding_vector = embeddings.embed_query(detail)
+        except Exception as emb_err:
+            logger.warning("embedding failed: %s", type(emb_err).__name__)
+            return {
+                **state,
+                "topic_id": str(topic_id),
+                "error": f"Storage failed: embedding error ({type(emb_err).__name__})"
+            }
+
+        try:
+            supabase.table('documents').insert({
+                'topic_id': topic_id,
+                'user_id': user_id,
+                'content': detail,
+                'embedding': embedding_vector
+            }).execute()
+        except Exception as doc_err:
+            code = classify_db_error(doc_err)
+            logger.warning("documents insert failed db=%s", code or type(doc_err).__name__)
+            if code == "23503":
+                return {**state, "topic_id": str(topic_id),
+                        "error": "Storage failed: invalid topic reference (foreign-key)"}
+            if code == "23502":
+                return {**state, "topic_id": str(topic_id),
+                        "error": "Storage failed: missing required field (not-null)"}
+            if code == "23514":
+                return {**state, "topic_id": str(topic_id),
+                        "error": "Storage failed: invalid value (check-constraint)"}
+            raise
         
         return {
             **state,
             "topic_id": str(topic_id)
         }
                 
+    except AuthRequiredError as e:
+        logger.warning("store skipped: not logged in")
+        return {**state, "error": str(e)}
     except Exception as e:
-        return {
-            **state,
-            "error": f"Storage failed: {str(e)}"
-        }
+        code = classify_db_error(e)
+        if code == "23505":
+            logger.warning("store duplicate db=23505")
+            return {**state, "error": "Storage failed: duplicate topic (concurrent write) - please retry"}
+        if code == "23503":
+            logger.warning("store fk db=23503")
+            return {**state, "error": "Storage failed: invalid topic reference (foreign-key)"}
+        if code == "23502":
+            logger.warning("store not-null db=23502")
+            return {**state, "error": "Storage failed: missing required field (not-null)"}
+        if code == "23514":
+            logger.warning("store check db=23514")
+            return {**state, "error": "Storage failed: invalid value (check-constraint)"}
+        text = str(e).lower()
+        if "expired" in text or ("auth" in text and "session" in text):
+            return {**state, "error": "Session expired: please run 'acquill login' again"}
+        logger.warning("store failed: %s", type(e).__name__)
+        return {**state, "error": _storage_error("Storage failed", e)}
 
 
 def retrieve_similar_node(state: LearningState) -> LearningState:
@@ -303,13 +455,35 @@ def retrieve_similar_node(state: LearningState) -> LearningState:
             **state,
             "retrieved_docs": []
         }
+
+    # Chit-chat / skipped storage has nothing to retrieve — stay silent,
+    # don't call the RPC with topic_id=None and don't raise.
+    if state.get("skip_storage") or not state.get("topic_id"):
+        return {**state, "retrieved_docs": []}
     
     topic_id = state["topic_id"]
     detail = state["detail"]
-    
+
     try:
+        try:
+            ret_user_id = get_authenticated_user_id()
+        except AuthRequiredError as e:
+            return {**state, "error": str(e), "retrieved_docs": []}
+        # Ownership check: never run the RPC against another user's topic.
+        try:
+            own = supabase.table("topics").select("id").eq("id", topic_id).eq(
+                "user_id", ret_user_id).execute()
+        except Exception as own_err:
+            logger.warning("retrieve ownership check failed: %s", type(own_err).__name__)
+            return {**state, "error": "Retrieval failed: ownership check error",
+                    "retrieved_docs": []}
+        if not own.data:
+            logger.warning("retrieve blocked: topic ownership mismatch")
+            return {**state, "error": "Retrieval failed: cannot use another user's topic",
+                    "retrieved_docs": []}
+
         query_embedding = embeddings.embed_query(detail)
-        
+
         result = supabase.rpc('match_documents', {
             'query_embedding': query_embedding,
             'match_topic_id': topic_id,
@@ -351,16 +525,37 @@ def generate_reply_node(state: LearningState) -> LearningState:
     """Generate empathetic reply based on event type and context"""
     
     if state.get("error"):
-        return {
-            **state,
-            "reply": f"I encountered an issue: {state['error']}"
-        }
+        # Never leak raw plumbing errors (e.g. Groq 400 with
+        # failed_generation "Hey! How can I help you today?") to the user.
+        # Answer in Acquill's voice from the system prompt instead.
+        logger.warning("chat reply fallback, error hidden from user: %s", state.get("error"))
+        try:
+            fallback = llm.invoke([
+                SystemMessage(content=REPLY_SYSTEM_PROMPT),
+                HumanMessage(content=state.get("user_message") or "Say hello as Acquill."),
+            ])
+            return {**state, "error": None, "reply": fallback.content.strip()}
+        except Exception:
+            return {
+                **state,
+                "error": None,
+                "reply": (
+                    "Hey, I'm Acquill — your DSA placement buddy. I track your "
+                    "struggles, solves, touched topics and code changes to quiz, "
+                    "remind, spot patterns and write digests. What are you learning, "
+                    "struggling with, or recently solved?"
+                ),
+            }
     
     if state.get("skip_storage"):
-        return {
-            **state,
-            "reply": None
-        }
+        # Diff path (no user_message): neutral change → stay silent.
+        # Chat path (has user_message, e.g. greeting): still reply in
+        # Acquill's voice, just without stored context.
+        if not state.get("user_message"):
+            return {
+                **state,
+                "reply": None
+            }
     
     topic = state["topic"]
     event_type = state["event_type"]

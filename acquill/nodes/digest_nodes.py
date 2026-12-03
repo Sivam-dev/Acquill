@@ -9,7 +9,7 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from acquill.schemas import DigestState
 from acquill.prompts import DIGEST_SYSTEM_PROMPT
 from acquill.models import llm
-from acquill.config.auth import supabase
+from acquill.config.auth import supabase, get_authenticated_user_id, AuthRequiredError
 
 
 def _parse_bound(value, fallback_days_ago: int) -> datetime:
@@ -44,6 +44,10 @@ def collect_digest_data_node(state: DigestState) -> DigestState:
     """
 
     try:
+        try:
+            digest_user_id = get_authenticated_user_id()
+        except AuthRequiredError as e:
+            return {**state, "error": str(e)}
         start_date = state.get("start_date", (datetime.now() - timedelta(days=7)).isoformat())
         end_date = state.get("end_date", datetime.now().isoformat())
         start = _parse_bound(start_date, 7)
@@ -51,13 +55,13 @@ def collect_digest_data_node(state: DigestState) -> DigestState:
 
         topics_resp = supabase.table("topics").select(
             "id, name, confidence_score"
-        ).execute()
+        ).eq("user_id", digest_user_id).execute()
         names = {row["id"]: row.get("name") for row in (topics_resp.data or [])}
         confidence = {row["id"]: row.get("confidence_score", 0) for row in (topics_resp.data or [])}
 
         hist_resp = supabase.table("topic_history").select(
             "topic_id, event_type, created_at"
-        ).order("created_at", desc=True).limit(1000).execute()
+        ).eq("user_id", digest_user_id).order("created_at", desc=True).limit(1000).execute()
 
         in_range = []
         for row in hist_resp.data or []:

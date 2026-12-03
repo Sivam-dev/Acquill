@@ -1,8 +1,11 @@
 import os
 import json
+import logging
 from pathlib import Path
 import typer
 from supabase import create_client, Client
+
+logger = logging.getLogger(__name__)
 
 _supabase_client = None
 SUPABASE_URL = None
@@ -110,3 +113,53 @@ def signout():
 def get_current_user():
     user = supabase.auth.get_user()
     return user
+
+
+class AuthRequiredError(RuntimeError):
+    """Raised when no authenticated Supabase user is available."""
+
+
+def get_authenticated_user_id() -> str:
+    """Return the authenticated Supabase user id.
+
+    Single identity for all per-user data. Never trusts a client-supplied
+    user_id. Raises AuthRequiredError with a meaningful message when the
+    session is missing, invalid, or expired (never returns None).
+    """
+    try:
+        result = supabase.auth.get_user()
+    except Exception as e:
+        text = str(e).lower()
+        logger.warning("auth get_user failed: %s", type(e).__name__)
+        if "expired" in text or "invalid" in text or "jwt" in text or "session" in text:
+            raise AuthRequiredError(
+                "Session expired: please run 'acquill login' again"
+            )
+        raise AuthRequiredError(f"Not logged in: cannot resolve user ({type(e).__name__})")
+
+    user = getattr(result, "user", None)
+    if isinstance(result, dict):
+        user = result.get("user", user)
+    user_id = getattr(user, "id", None)
+    if isinstance(user, dict):
+        user_id = user.get("id", user_id)
+    if not user_id:
+        raise AuthRequiredError("Not logged in: cannot save learning event")
+    return str(user_id)
+
+
+def classify_db_error(err: Exception) -> str | None:
+    """Map a DB driver error to its SQLSTATE code, if recognizable."""
+    code = getattr(err, "code", None)
+    if code in ("23505", "23503", "23502", "23514"):
+        return code
+    text = str(err).lower()
+    if "23505" in text or "duplicate key" in text or "already exists" in text:
+        return "23505"
+    if "23503" in text or "foreign key" in text or "violates foreign" in text:
+        return "23503"
+    if "23502" in text or "null value" in text or "not-null" in text:
+        return "23502"
+    if "23514" in text or "check constraint" in text or "violates check" in text:
+        return "23514"
+    return None

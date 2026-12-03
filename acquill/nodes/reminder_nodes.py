@@ -8,7 +8,7 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from acquill.schemas import ReminderState
 from acquill.prompts import QUIZ_CODING_PROMPT
 from acquill.models import llm
-from acquill.config.auth import supabase
+from acquill.config.auth import supabase, get_authenticated_user_id, AuthRequiredError
 
 
 def _time_since(iso_timestamp) -> str:
@@ -45,9 +45,13 @@ def check_reminders_node(state: ReminderState) -> ReminderState:
     """Check for topics that need review"""
     
     try:
+        try:
+            user_id = get_authenticated_user_id()
+        except AuthRequiredError as e:
+            return {**state, "error": str(e), "overdue_topics": []}
         result = supabase.table('topics').select(
             'id, name, confidence_score, next_review_at, last_touched_at'
-        ).not_.is_('next_review_at', 'null').lt(
+        ).eq('user_id', user_id).not_.is_('next_review_at', 'null').lt(
             'next_review_at', datetime.now().isoformat()
         ).order('next_review_at', desc=False).limit(10).execute()
         
@@ -83,10 +87,14 @@ def generate_quiz_node(state: ReminderState) -> ReminderState:
         return {**state, "quiz_questions": []}
     
     try:
+        try:
+            quiz_user_id = get_authenticated_user_id()
+        except AuthRequiredError as e:
+            return {**state, "error": str(e), "quiz_questions": []}
         for topic in overdue_topics:
             result = supabase.table('topic_history').select('details').eq(
                 'topic_id', topic["id"]
-            ).eq('event_type', 'struggled').order(
+            ).eq('user_id', quiz_user_id).eq('event_type', 'struggled').order(
                 'created_at', desc=True
             ).limit(3).execute()
             
