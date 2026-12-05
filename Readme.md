@@ -18,9 +18,9 @@ Interview prep tools either quiz you blindly or forget everything between sessio
 - **One-question coding warm-ups**: short 5-10 minute coding tasks drawn from topics you struggled with before. No hints, no answers, just reps.
 - **"Not touched for X" reminders**: tracks when you last touched each topic and nudges you to review before it fades:
   > `recursion` (confidence: 20%, not touched for 3 days)
-- **Automatic code tracking**: a background git monitor analyses your uncommitted diffs every 5 minutes, figures out the topic, and logs solved/struggled/asked events without you doing anything. Duplicate diffs are skipped, large diffs are trimmed to fit model limits. On by default; `chat --no-git` turns it off (the welcome panel always shows the current `ON`/`OFF` label).
+- **Automatic code tracking**: a background git monitor analyses your uncommitted diffs every 5 minutes, figures out the topic, and logs solved/struggled/asked events without you doing anything. Duplicate diffs are skipped, large diffs are trimmed to fit model limits. On by default; `chat --no-git` turns it off (the welcome panel always shows the current `ON`/`OFF` label). **[ best experience: use `acquill tui` ]**
 - **Progress digest and pattern analysis**: weekly summaries of gains and recurring struggle patterns (`digest`, `patterns`).
-- **Conversation memory**: each chat run remembers its own thread; long-term memory lives in the database, per user.
+- **Conversation memory**: each chat run remembers its own thread; long-term memory lives in the database, per user. **[ best experience: use `acquill tui` for chat ]**
 
 ## Install
 
@@ -43,13 +43,17 @@ Acquill needs two keys from you. Everything else is preconfigured.
 acquill init      # enter your Groq + Jina keys (database is preconfigured)
 acquill signup    # create your account (email + password)
 acquill login     # log in
-acquill chat      # start learning
+acquill chat      # start learning          [ best experience: acquill tui ]
+acquill --help    # list every command and flag
 ```
+
+> [!TIP]
+> **Best experience:** use the **`acquill tui`** feature for chat and monitoring. It runs the same chat in the terminal UI, with live git monitoring and a persistent Live-context panel.
 
 A first session looks like this:
 
 ```
-$ acquill chat
+$ acquill chat      # [ best experience: acquill tui ]
   [ Acquill banner + Git monitoring: ON (every 300s) ]
 
 ▸ I want to start dynamic programming
@@ -66,10 +70,11 @@ Your login persists across restarts (tokens are saved on your machine): you only
 
 | Command | What it does |
 |---|---|
+| `acquill --help` | List every command and flag |
 | `acquill init` | First-time setup (Groq + Jina keys). Flags: `--non-interactive`, `--force` |
 | `acquill guide` | Setup order with reasons + TUI best-experience tips |
-| `acquill chat` | Start interactive chat + background git monitoring |
-| `acquill chat --no-git` | Chat with auto code analysis turned off |
+| `acquill chat` | Start interactive chat + background git monitoring. **[ best experience: `acquill tui` ]** |
+| `acquill chat --no-git` | Chat with auto code analysis turned off. **[ best experience: `acquill tui` ]** |
 | `acquill tui` | Launch the chat TUI from your code folder |
 | `acquill remind` | Check overdue review reminders |
 | `acquill digest [--days 7]` | Progress summary for the last N days |
@@ -121,7 +126,7 @@ Settings live in your OS config folder (`%APPDATA%\acquill\config.json` on Windo
 
 ## How it works
 
-Each chat message flows through a pipeline: **extract** (topic + solved/struggled/asked) → **store** (confidence in/out, history logged) → **dependencies** (weak-prerequisite check against the DSA map + your history) → **retrieve** (similar past struggles) → **reply** (warm, concise, placement-focused).
+Each chat message flows through a pipeline: **extract** (topic + solved/struggled/asked) → **store** (confidence in/out, history logged) → **dependencies** (weak-prerequisite check against the DSA map + your history) → **retrieve** (similar past struggles) → **reply** (warm, concise, placement-focused). For the best experience of chat and monitoring, use the **`acquill tui`** feature.
 
 Git diffs take a parallel path through the same graph. Quizzes, reminders, digests, and pattern reports are separate flows over the same data. Conversation state is kept in memory per run and discarded on exit; everything worth remembering goes to Supabase, fenced per user by row-level security.
 
